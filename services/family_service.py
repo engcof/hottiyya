@@ -234,7 +234,7 @@ class FamilyService:
                     for r in cur.fetchall(): husband_ids.add(r["f_code"])
                     
                     cur.execute("SELECT code FROM family_name WHERE w_code = %s", (code,))
-                    for r in cur.fetchall(): husband_ids.add(r["f_code"])
+                    for r in cur.fetchall(): husband_ids.add(r["code"])
                     
                     clean_husbands = [h for h in husband_ids if h and h.strip()]
                     if clean_husbands:
@@ -377,15 +377,29 @@ class FamilyService:
 
                     # 2. إدخال أو تحديث البيانات الشخصية
                     cur.execute("""
-                        INSERT INTO family_info (code_info, gender, email, phone, address, p_o_b, status)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        INSERT INTO family_info (
+                            code_info, gender, email, phone, address, p_o_b, status, occupation, education_level
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                         ON CONFLICT (code_info) DO UPDATE SET
-                            gender = EXCLUDED.gender, email = EXCLUDED.email, phone = EXCLUDED.phone,
-                            address = EXCLUDED.address, p_o_b = EXCLUDED.p_o_b, status = EXCLUDED.status
+                            gender = EXCLUDED.gender,
+                            email = EXCLUDED.email,
+                            phone = EXCLUDED.phone,
+                            address = EXCLUDED.address,
+                            p_o_b = EXCLUDED.p_o_b,
+                            status = EXCLUDED.status,
+                            occupation = EXCLUDED.occupation,
+                            education_level = EXCLUDED.education_level
                     """, (
-                        clean_code, clean_db_val(data.get('gender')), clean_db_val(data.get('email')),
-                        clean_db_val(data.get('phone')), clean_db_val(data.get('address')), clean_db_val(data.get('p_o_b')), 
-                        clean_db_val(data.get('status'))
+                        clean_code,
+                        clean_db_val(data.get('gender')),
+                        clean_db_val(data.get('email')),
+                        clean_db_val(data.get('phone')),
+                        clean_db_val(data.get('address')),
+                        clean_db_val(data.get('p_o_b')),
+                        clean_db_val(data.get('status')),
+                        clean_db_val(data.get('occupation')),
+                        clean_db_val(data.get('education_level'))
                     ))
 
                     # 3. إدخال أو تحديث التواريخ
@@ -478,13 +492,15 @@ class FamilyService:
                     ))
 
                     cur.execute("""
-                        INSERT INTO family_info (code_info, gender, email, phone, address, p_o_b, status)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        INSERT INTO family_info (code_info, gender, email, phone, address, p_o_b, status,occupation,education_level)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                         ON CONFLICT (code_info) DO UPDATE SET
                             gender = EXCLUDED.gender, email = EXCLUDED.email, phone = EXCLUDED.phone,
-                            address = EXCLUDED.address, p_o_b = EXCLUDED.p_o_b, status = EXCLUDED.status
+                            address = EXCLUDED.address, p_o_b = EXCLUDED.p_o_b, status = EXCLUDED.status,
+                            occupation = EXCLUDED.occupation,education_level = EXCLUDED.education_level
                     """, (clean_code, clean_db_val(data["gender"]), clean_db_val(data["email"]), clean_db_val(data["phone"]), 
-                        clean_db_val(data["address"]), clean_db_val(data["p_o_b"]), clean_db_val(data["status"])))
+                        clean_db_val(data["address"]), clean_db_val(data["p_o_b"]), clean_db_val(data["status"]), 
+                        clean_db_val(data["occupation"]), clean_db_val(data["education_level"])))
                             
                     cur.execute("""
                         INSERT INTO family_age_search (code, d_o_b, d_o_d)

@@ -133,12 +133,13 @@ async def name_details(request: Request, code: str, page: int = Query(1, ge=1), 
 async def add_name_form(request: Request):
     cxt = SessionService.get_page_context(request, additional_perms=["view_tree", "add_member"])
     if not cxt or not cxt.get("perms", {}).get("add_member", False):
-         return RedirectResponse(url="/family/?error=unauthorized", status_code=303)
-    
+        return RedirectResponse(url="/family/?error=unauthorized", status_code=303)
+
     empty_form_data = {
-        "code": "", "name": "", "f_code": "", "m_code": "", "w_code": "", "h_code": "", 
-        "relation": "", "level": "", "nick_name": "", "gender": "", "d_o_b": "", 
-        "d_o_d": "", "email": "", "phone": "", "address": "", "p_o_b": "", "status": ""
+        "code": "", "name": "", "f_code": "", "m_code": "", "w_code": "", "h_code": "",
+        "relation": "", "level": "", "nick_name": "", "gender": "", "d_o_b": "",
+        "d_o_d": "", "email": "", "phone": "", "address": "", "p_o_b": "",
+        "status": "", "occupation": "", "education_level": ""
     }
 
     context = {**cxt}
@@ -146,25 +147,29 @@ async def add_name_form(request: Request):
     response = templates.TemplateResponse("family/add_name.html", context)
     SessionService.set_cache_headers(response)
     return response
-  
+
+
 @router.post("/add")
 async def add_name(
     request: Request,
     code: str = Form(...), name: str = Form(...),
     f_code: Optional[str] = Form(None), m_code: Optional[str] = Form(None),
     w_code: Optional[str] = Form(None), h_code: Optional[str] = Form(None),
-    relation: Optional[str] = Form(None), level: Optional[str] = Form(None), 
+    relation: Optional[str] = Form(None), level: Optional[str] = Form(None),
     nick_name: Optional[str] = Form(None), gender: Optional[str] = Form(None),
     d_o_b: Optional[str] = Form(None), d_o_d: Optional[str] = Form(None),
     email: Optional[str] = Form(None), phone: Optional[str] = Form(None),
     address: Optional[str] = Form(None), p_o_b: Optional[str] = Form(None),
-    status: Optional[str] = Form(None), picture: Optional[UploadFile] = File(None)
+    status: Optional[str] = Form(None),
+    occupation: Optional[str] = Form(None),
+    education_level: Optional[str] = Form(None),
+    picture: Optional[UploadFile] = File(None)
 ):
     cxt = SessionService.get_page_context(request, additional_perms=["add_member"])
     user = cxt.get("user")
     if not user or not cxt.get("perms", {}).get("add_member", False):
         raise HTTPException(status_code=403, detail="لا تملك صلاحية الإضافة")
-    
+
     form = await request.form()
     SessionService.verify_csrf_token(request, form.get("csrf_token"))
 
@@ -175,7 +180,7 @@ async def add_name(
     w_code = w_code.strip().upper() if (w_code and w_code.strip()) else None
     h_code = h_code.strip().upper() if (h_code and h_code.strip()) else None
     relation = html.escape(relation.strip()) if (relation and relation.strip()) else None
-    nick_name = html.escape(nick_name.strip()) if (nick_name and nick_name.strip()) else None 
+    nick_name = html.escape(nick_name.strip()) if (nick_name and nick_name.strip()) else None
     gender = gender.strip() if (gender and gender.strip()) else None
     d_o_b = d_o_b.strip() if (d_o_b and d_o_b.strip()) else None
     d_o_d = d_o_d.strip() if (d_o_d and d_o_d.strip()) else None
@@ -184,8 +189,10 @@ async def add_name(
     address = html.escape(address.strip()) if (address and address.strip()) else None
     p_o_b = html.escape(p_o_b.strip()) if (p_o_b and p_o_b.strip()) else None
     status = status.strip() if (status and status.strip()) else None
+    occupation = html.escape(occupation.strip()) if (occupation and occupation.strip()) else None
+    education_level = html.escape(education_level.strip()) if (education_level and education_level.strip()) else None
 
-    level_int = None 
+    level_int = None
     error = None
 
     if not re.fullmatch(PARENT_CODE_PATTERN, code):
@@ -199,9 +206,12 @@ async def add_name(
         if level and level.strip():
             try:
                 level_int = int(level)
-                if level_int < 1: error = "المستوى يجب أن يكون رقماً موجباً."
-            except ValueError: error = "المستوى يجب أن يكون رقماً صحيحاً."
-        else: error = "المستوى مطلوب ولا يمكن أن يكون فارغاً."
+                if level_int < 1:
+                    error = "المستوى يجب أن يكون رقماً موجباً."
+            except ValueError:
+                error = "المستوى يجب أن يكون رقماً صحيحاً."
+        else:
+            error = "المستوى مطلوب ولا يمكن أن يكون فارغاً."
 
     if not error and nick_name and not re.fullmatch(r"[\u0600-\u06FF\s]+", html.unescape(nick_name)):
         error = "اللقب يجب أن يكون حروف عربية فقط"
@@ -209,6 +219,10 @@ async def add_name(
         error = "مكان الميلاد لا يجب أن يبدأ برمز أو رقم"
     if not error and address and (html.unescape(address)[0].isdigit() or re.search(r"^[\s\-\_\.\@\#\!\$\%\^\&\*\(\)]", html.unescape(address))):
         error = "العنوان لا يجب أن يبدأ برمز أو رقم"
+    if not error and occupation and (html.unescape(occupation)[0].isdigit() or re.search(r"^[\s\-\_\.\@\#\!\$\%\^\&\*\(\)]", html.unescape(occupation))):
+        error = "المهنة لا يجب أن تبدأ برمز أو رقم"
+    if not error and education_level and (html.unescape(education_level)[0].isdigit() or re.search(r"^[\s\-\_\.\@\#\!\$\%\^\&\*\(\)]", html.unescape(education_level))):
+        error = "المستوى التعليمي لا يجب أن يبدأ برمز أو رقم"
     if not error and email and not re.fullmatch(r"[^@]+@[^@]+\.[^@]+", email):
         error = "البريد الإلكتروني غير صالح"
     if not error and phone and not re.fullmatch(r"[\d\s\-\+\(\)]{8,20}", phone):
@@ -218,20 +232,29 @@ async def add_name(
     if not error and d_o_b:
         try:
             dob = date.fromisoformat(d_o_b)
-            if dob > today: error = "تاريخ الميلاد لا يمكن أن يكون في المستقبل"
-        except ValueError: error = "تاريخ الميلاد غير صالح"
+            if dob > today:
+                error = "تاريخ الميلاد لا يمكن أن يكون في المستقبل"
+        except ValueError:
+            error = "تاريخ الميلاد غير صالح"
 
     if not error and d_o_d:
         try:
             dod = date.fromisoformat(d_o_d)
-            if dod > today: error = "تاريخ الوفاة لا يمكن أن يكون في المستقبل"
-            if d_o_b and dod < date.fromisoformat(d_o_b): error = "تاريخ الوفاة لا يمكن أن يكون قبل تاريخ الميلاد"
-        except ValueError: error = "تاريخ الوفاة غير صالح"
+            if dod > today:
+                error = "تاريخ الوفاة لا يمكن أن يكون في المستقبل"
+            if d_o_b and dod < date.fromisoformat(d_o_b):
+                error = "تاريخ الوفاة لا يمكن أن يكون قبل تاريخ الميلاد"
+        except ValueError:
+            error = "تاريخ الوفاة غير صالح"
 
-    if not error and f_code: error = validate_parent_code(f_code, "الأب")
-    if not error and m_code: error = validate_parent_code(m_code, "الأم")
-    if not error and h_code: error = validate_parent_code(h_code, "الزوج")
-    if not error and w_code: error = validate_parent_code(w_code, "الزوجة")
+    if not error and f_code:
+        error = validate_parent_code(f_code, "الأب")
+    if not error and m_code:
+        error = validate_parent_code(m_code, "الأم")
+    if not error and h_code:
+        error = validate_parent_code(h_code, "الزوج")
+    if not error and w_code:
+        error = validate_parent_code(w_code, "الزوجة")
 
     if not error and FamilyService.is_code_exists(code):
         error = "هذا الكود مستخدم من قبل! اختر كودًا آخر."
@@ -254,38 +277,51 @@ async def add_name(
             member_data = {
                 "code": code, "name": name, "f_code": f_code, "m_code": m_code,
                 "w_code": w_code, "h_code": h_code, "relation": relation, "level": level_int,
-                "nick_name": nick_name, "d_o_b": d_o_b, "d_o_d": d_o_d, "gender": gender, 
-                "email": email, "phone": phone, "address": address, "p_o_b": p_o_b, "status": status
+                "nick_name": nick_name, "d_o_b": d_o_b, "d_o_d": d_o_d, "gender": gender,
+                "email": email, "phone": phone, "address": address, "p_o_b": p_o_b,
+                "status": status, "occupation": occupation, "education_level": education_level
             }
 
-            # ⭐ [التعديل الجوهري]: تمرير الملف إلى خدمة الإضافة السحابية مباشرة
             FamilyService.add_new_member(member_data, picture, ext)
             AnalyticsService.log_action(user['id'], "إضافة فرد", f"تم إضافة {html.unescape(name)}")
 
-            empty_form_data = {key: "" for key in ["code", "name", "f_code", "m_code", "w_code", "h_code", 
-                                                "relation", "level", "nick_name", "gender", "d_o_b", 
-                                                "d_o_d", "email", "phone", "address", "p_o_b", "status"]}
-            
+            empty_form_data = {
+                key: "" for key in [
+                    "code", "name", "f_code", "m_code", "w_code", "h_code",
+                    "relation", "level", "nick_name", "gender", "d_o_b",
+                    "d_o_d", "email", "phone", "address", "p_o_b",
+                    "status", "occupation", "education_level"
+                ]
+            }
+
             context = {**cxt}
-            context.update({"error": None, "success": f"تم حفظ {html.unescape(name)} ورفع الصورة لسحابة Google Drive بنجاح!", "form_data": empty_form_data})
+            context.update({
+                "error": None,
+                "success": f"تم حفظ {html.unescape(name)} ورفع الصورة لسحابة Google Drive بنجاح!",
+                "form_data": empty_form_data
+            })
             response = templates.TemplateResponse("family/add_name.html", context)
             SessionService.set_cache_headers(response)
             return response
-           
+
         except Exception as e:
-           print(f"DATABASE ERROR: {e}")
-           error = f"حدث خطأ أثناء الحفظ: {str(e)}"
-           
+            print(f"DATABASE ERROR: {e}")
+            error = f"حدث خطأ أثناء الحفظ: {str(e)}"
+
     context = {**cxt}
     context.update({
         "error": error, "success": None,
-        "form_data": { 
+        "form_data": {
             "code": code, "name": html.unescape(name), "f_code": f_code or "",
             "m_code": m_code or "", "w_code": w_code or "", "h_code": h_code or "",
-            "relation": relation or "", "level": level or "", 
+            "relation": relation or "", "level": level or "",
             "nick_name": html.unescape(nick_name) if nick_name else "", "gender": gender or "",
             "d_o_b": d_o_b or "", "d_o_d": d_o_d or "", "email": email or "", "phone": phone or "",
-            "address": html.unescape(address) if address else "", "p_o_b": html.unescape(p_o_b) if p_o_b else "", "status": status or ""
+            "address": html.unescape(address) if address else "",
+            "p_o_b": html.unescape(p_o_b) if p_o_b else "",
+            "status": status or "",
+            "occupation": html.unescape(occupation) if occupation else "",
+            "education_level": html.unescape(education_level) if education_level else ""
         }
     })
     response = templates.TemplateResponse("family/add_name.html", context)
@@ -309,31 +345,41 @@ async def check_code(code: str):
 async def edit_name_form(request: Request, code: str):
     cxt = SessionService.get_page_context(request, additional_perms=["view_tree", "edit_member"])
     if not cxt or not cxt.get("perms", {}).get("edit_member", False):
-         return RedirectResponse(url="/family/?error=unauthorized", status_code=303)
-  
+        return RedirectResponse(url="/family/?error=unauthorized", status_code=303)
+
     details = FamilyService.get_member_for_edit(code.strip().upper())
     if not details:
         return templates.TemplateResponse("family/edit_name.html", {**cxt, "code": code, "error": "العضو غير موجود أو تم حذفه"})
 
     context = {**cxt}
-    context.update({"member": details["member"], "info": details["info"], "picture_url": details["picture_url"], "code": code, "error": None})
+    context.update({
+        "member": details["member"],
+        "info": details["info"],
+        "picture_url": details["picture_url"],
+        "code": code,
+        "error": None
+    })
     response = templates.TemplateResponse("family/edit_name.html", context)
     SessionService.set_cache_headers(response)
     return response
 
+
 @router.post("/edit/{code}")
 async def update_name(
-    request: Request, 
-    code: str, name: str = Form(...), 
+    request: Request,
+    code: str, name: str = Form(...),
     f_code: str = Form(None), m_code: str = Form(None),
     w_code: str = Form(None), h_code: str = Form(None),
-    relation: str = Form(None), level: str = Form(None), 
+    relation: str = Form(None), level: str = Form(None),
     nick_name: str = Form(None), gender: str = Form(None),
-    d_o_b_str: Optional[str] = Form(None, alias="d_o_b"), 
+    d_o_b_str: Optional[str] = Form(None, alias="d_o_b"),
     d_o_d_str: Optional[str] = Form(None, alias="d_o_d"),
     email: str = Form(None), phone: str = Form(None),
     address: str = Form(None), p_o_b: str = Form(None),
-    status: str = Form(None), picture: UploadFile = File(None),
+    status: str = Form(None),
+    occupation: str = Form(None),
+    education_level: str = Form(None),
+    picture: UploadFile = File(None),
     page: int = Form(1), q: str = Form("")
 ):
     cxt = SessionService.get_page_context(request, additional_perms=["edit_member"])
@@ -345,8 +391,8 @@ async def update_name(
     SessionService.verify_csrf_token(request, form.get("csrf_token"))
 
     error = None
-    level_int = None 
-    
+    level_int = None
+
     name = name.strip()
     f_code = f_code.strip().upper() if f_code else None
     m_code = m_code.strip().upper() if m_code else None
@@ -362,7 +408,9 @@ async def update_name(
     address = html.escape(address.strip()) if address else None
     p_o_b = html.escape(p_o_b.strip()) if p_o_b else None
     status = status.strip() if status else None
-    
+    occupation = html.escape(occupation.strip()) if occupation else None
+    education_level = html.escape(education_level.strip()) if education_level else None
+
     try:
         d_o_b = date.fromisoformat(d_o_b_str) if d_o_b_str else None
         d_o_d = date.fromisoformat(d_o_d_str) if d_o_d_str else None
@@ -377,58 +425,70 @@ async def update_name(
     if not error and level:
         try:
             level_int = int(level)
-            if level_int < 1: error = "المستوى يجب أن يكون رقماً موجباً."
-        except ValueError: error = "المستوى يجب أن يكون رقماً صحيحاً."
+            if level_int < 1:
+                error = "المستوى يجب أن يكون رقماً موجباً."
+        except ValueError:
+            error = "المستوى يجب أن يكون رقماً صحيحاً."
     elif not error:
         error = "المستوى مطلوب ولا يمكن أن يكون فارغاً."
-    
+
     if not error and nick_name and not re.fullmatch(r"[\u0600-\u06FF\s]+", nick_name):
         error = "اللقب يجب أن يكون حروف عربية فقط"
     if not error and p_o_b and (p_o_b[0].isdigit() or re.search(r"^[\s\-\_\.\@\#\!\$\%\^\&\*\(\)]", p_o_b)):
         error = "مكان الميلاد لا يجب أن يبدأ برمز أو رقم"
     if not error and address and (address[0].isdigit() or re.search(r"^[\s\-\_\.\@\#\!\$\%\^\&\*\(\)]", address)):
         error = "العنوان لا يجب أن يبدأ برمز أو رقم"
+    if not error and occupation and (html.unescape(occupation)[0].isdigit() or re.search(r"^[\s\-\_\.\@\#\!\$\%\^\&\*\(\)]", html.unescape(occupation))):
+        error = "المهنة لا يجب أن تبدأ برمز أو رقم"
+    if not error and education_level and (html.unescape(education_level)[0].isdigit() or re.search(r"^[\s\-\_\.\@\#\!\$\%\^\&\*\(\)]", html.unescape(education_level))):
+        error = "المستوى التعليمي لا يجب أن يبدأ برمز أو رقم"
     if not error and email and not re.fullmatch(r"[^@]+@[^@]+\.[^@]+", email):
         error = "البريد الإلكتروني غير صالح"
     if not error and phone and not re.fullmatch(r"[\d\s\-\+\(\)]{8,20}", phone):
         error = "رقم الهاتف غير صالح"
 
     today = date.today()
-    if not error and d_o_b and d_o_b > today: error = "تاريخ الميلاد لا يمكن أن يكون في المستقبل"
+    if not error and d_o_b and d_o_b > today:
+        error = "تاريخ الميلاد لا يمكن أن يكون في المستقبل"
     if not error and d_o_d:
-        if d_o_d > today: error = "تاريخ الوفاة لا يمكن أن يكون في المستقبل"
-        if d_o_b and d_o_d < d_o_b: error = "تاريخ الوفاة لا يمكن أن يكون قبل تاريخ الميلاد"
+        if d_o_d > today:
+            error = "تاريخ الوفاة لا يمكن أن يكون في المستقبل"
+        if d_o_b and d_o_d < d_o_b:
+            error = "تاريخ الوفاة لا يمكن أن يكون قبل تاريخ الميلاد"
 
     if not error:
-        if f_code_error := validate_parent_code(f_code, "الأب"): error = f_code_error
-        elif m_code_error := validate_parent_code(m_code, "الأم"): error = m_code_error
-        elif h_code_error := validate_parent_code(h_code, "الزوج"): error = h_code_error
-        elif w_code_error := validate_parent_code(w_code, "الزوجة"): error = w_code_error
- 
+        if f_code_error := validate_parent_code(f_code, "الأب"):
+            error = f_code_error
+        elif m_code_error := validate_parent_code(m_code, "الأم"):
+            error = m_code_error
+        elif h_code_error := validate_parent_code(h_code, "الزوج"):
+            error = h_code_error
+        elif w_code_error := validate_parent_code(w_code, "الزوجة"):
+            error = w_code_error
+
     ext = None
     if not error and picture and picture.filename:
         ext = os.path.splitext(picture.filename)[1].lower()
         if ext not in ALLOWED_IMAGE_EXTENSIONS or picture.content_type not in ALLOWED_IMAGE_MIME_TYPES:
             error = "نوع الصورة غير مدعوم! استخدم: JPG، PNG، WebP فقط"
         else:
-            # ✅ الإصلاح: استخدام الـ file القياسي الأساسي لقراءة حجم الملف بدقة دون اعتراض من FastAPI
             picture.file.seek(0, os.SEEK_END)
             file_size = picture.file.tell()
-            picture.file.seek(0) # إعادة المؤشر للبداية للقراءة اللاحقة
-            
+            picture.file.seek(0)
+
             if file_size > MAX_IMAGE_SIZE:
                 error = "حجم الصورة كبير جداً! الحد الأقصى 5 ميجابايت"
 
     if not error:
         try:
             member_data = {
-                "name": name, "f_code": f_code, "m_code": m_code, "w_code": w_code, 
-                "h_code": h_code, "relation": relation, "level": level_int, 
-                "nick_name": nick_name, "gender": gender, "d_o_b": d_o_b, "d_o_d": d_o_d, 
-                "email": email, "phone": phone, "address": address, "p_o_b": p_o_b, "status": status
+                "name": name, "f_code": f_code, "m_code": m_code, "w_code": w_code,
+                "h_code": h_code, "relation": relation, "level": level_int,
+                "nick_name": nick_name, "gender": gender, "d_o_b": d_o_b, "d_o_d": d_o_d,
+                "email": email, "phone": phone, "address": address, "p_o_b": p_o_b,
+                "status": status, "occupation": occupation, "education_level": education_level
             }
 
-            # ⭐ [التعديل الجوهري]: تمرير كائن الصورة السحابي لخدمة التعديل مباشرة
             FamilyService.update_member_data(code, member_data, picture, ext)
             AnalyticsService.log_action(user['id'], "تعديل فرد", f"تم تعديل بيانات العضو {name} ({code})")
 
@@ -436,13 +496,13 @@ async def update_name(
             redirect_url = f"/family?page={page}"
             if clean_q:
                 redirect_url += f"&q={urllib.parse.quote(clean_q)}"
-            
+
             return RedirectResponse(url=redirect_url + "&success=member_updated", status_code=303)
-          
+
         except Exception as e:
             print(f"DATABASE ERROR: {e}")
             error = f"حدث خطأ أثناء التحديث: {str(e)}"
-        
+
     details = FamilyService.get_member_for_edit(code)
     if details:
         member, info, picture_url = details["member"], details["info"], details["picture_url"]
@@ -454,10 +514,22 @@ async def update_name(
         member["w_code"] = w_code
         member["h_code"] = h_code
         member["relation"] = relation
-        info.update({"gender": gender, "phone": phone, "email": email, "address": address, "p_o_b": p_o_b, "status": status, "d_o_b": d_o_b_str, "d_o_d": d_o_d_str})
+        info.update({
+            "gender": gender, "phone": phone, "email": email, "address": address,
+            "p_o_b": p_o_b, "status": status, "occupation": occupation,
+            "education_level": education_level, "d_o_b": d_o_b_str, "d_o_d": d_o_d_str
+        })
     else:
-        member = {"code": code, "name": name, "level": level, "nick_name": nick_name, "f_code": f_code, "m_code": m_code, "w_code": w_code, "h_code": h_code, "relation": relation}
-        info = {"d_o_b": d_o_b_str, "d_o_d": d_o_d_str, "email": email, "phone": phone, "address": address, "p_o_b": p_o_b, "status": status, "gender": gender}
+        member = {
+            "code": code, "name": name, "level": level, "nick_name": nick_name,
+            "f_code": f_code, "m_code": m_code, "w_code": w_code, "h_code": h_code,
+            "relation": relation
+        }
+        info = {
+            "d_o_b": d_o_b_str, "d_o_d": d_o_d_str, "email": email, "phone": phone,
+            "address": address, "p_o_b": p_o_b, "status": status,
+            "occupation": occupation, "education_level": education_level, "gender": gender
+        }
         picture_url = None
 
     context = {**cxt}

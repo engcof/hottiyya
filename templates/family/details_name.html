@@ -46,8 +46,7 @@
         </div>
         {% endif %}
 
-        <div class="member-body" style="margin-top: 10px;">
-            <div class="info-section" style="margin-top: 5px;">
+        <div class="member-body" style="margin-top: 10px;"><div class="info-section" style="margin-top: 5px;">
                 <h2 class="section-title">المعلومات الأساسية</h2>
                 <div class="info-grid">
                     {% macro info_row(label, value, link=False) %}
@@ -65,27 +64,39 @@
                         {% endif %}
                     {% endmacro %}
 
+                    {# 1. المؤهل والمهنة #}
+                    {{ info_row("المهنة:", info.occupation) }}
+                    {{ info_row("المستوى التعليمي:", info.education_level) }}
+
+                    {# 2. بيانات النسب والشجرة #}
                     {{ info_row("العلاقة:", member.relation) }}
                     {{ info_row("الجنس:", gender) }}
-                    {{ info_row("المستوى:", member.level) }}
+                    {{ info_row("الجيل:", member.level) }}
+
+                    {# 3. التواريخ والأعمار #}
                     {{ info_row("تاريخ الميلاد:", info.d_o_b) }}
-                    {{ info_row("تاريخ الوفاة:", info.d_o_d) }}
-                    
                     {% if age_details %}
                         {% if age_details.has_dod %}
+                            {{ info_row("تاريخ الوفاة:", info.d_o_d) }}
                             {% if age_details.has_dob and age_details.age_at_death is not none %}
                                 {{ info_row("العمر عند الوفاة:", age_details.age_at_death ~ " سنة") }}
                             {% endif %}
                             {{ info_row("الوفاة منذ:", age_details.time_since_death) if age_details.time_since_death is not none else "" }}
-                        {% elif age_details.has_dob %}
-                            {{ info_row("العمر الحالي:", age_details.age ~ " سنة") if age_details.age is not none else "" }}
+                        {% else %}
+                            {{ info_row("تاريخ الوفاة:", info.d_o_d) }}
+                            {% if age_details.has_dob and age_details.age is not none %}
+                                {{ info_row("العمر الحالي:", age_details.age ~ " سنة") }}
+                            {% endif %}
                         {% endif %}
+                    {% else %}
+                        {{ info_row("تاريخ الوفاة:", info.d_o_d) }}
                     {% endif %}
-                    
+
+                    {# 4. السكن وبيانات التواصل #}
                     {{ info_row("مكان الميلاد:", info.p_o_b) }}
                     {{ info_row("العنوان:", info.address) }}
-                    {{ info_row("البريد الإلكتروني:", info.email, "mailto:") }}
                     {{ info_row("رقم الهاتف:", info.phone, "tel:") }}
+                    {{ info_row("البريد الإلكتروني:", info.email, "mailto:") }}
                 </div>
             </div>
 

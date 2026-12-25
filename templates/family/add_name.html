@@ -107,7 +107,25 @@
                     <label>كود الزوجة (للذكر)</label>
                     <input type="text" name="w_code" class="input-field" placeholder="مثال: A0-001-001" value="{{ form_data.w_code or '' }}">
                 </div>
+                <div class="form-group">
+                    <label>المهنة</label>
+                    <input type="text" name="occupation" class="input-field" value="{{ form_data.occupation or '' }}" placeholder="مثال: مهندس، معلم...">
+                </div>
 
+                <div class="form-group">
+                    <label>المستوى التعليمي</label>
+                    <select name="education_level" class="input-field">
+                        <option value="">-- اختر --</option>
+                        <option value="ابتدائي" {% if form_data.education_level == 'ابتدائي' %}selected{% endif %}>ابتدائي</option>
+                        <option value="متوسط" {% if form_data.education_level == 'متوسط' %}selected{% endif %}>متوسط</option>
+                        <option value="ثانوي" {% if form_data.education_level == 'ثانوي' %}selected{% endif %}>ثانوي</option>
+                        <option value="دبلوم" {% if form_data.education_level == 'دبلوم' %}selected{% endif %}>دبلوم</option>
+                        <option value="بكالوريوس" {% if form_data.education_level == 'بكالوريوس' %}selected{% endif %}>بكالوريوس</option>
+                        <option value="ماجستير" {% if form_data.education_level == 'ماجستير' %}selected{% endif %}>ماجستير</option>
+                        <option value="دكتوراه" {% if form_data.education_level == 'دكتوراه' %}selected{% endif %}>دكتوراه</option>
+                        <option value="أخرى" {% if form_data.education_level == 'أخرى' %}selected{% endif %}>أخرى</option>
+                    </select>
+                </div>
                 <div class="form-group">
                     <label>تاريخ الميلاد</label>
                     <input type="date" name="d_o_b" class="input-field" value="{{ form_data.d_o_b or '' }}">

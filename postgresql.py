@@ -9,11 +9,12 @@ load_dotenv()
 # 🔒 تحديد ما إذا كانت البيئة هي إنتاج (على Render) أم محلي للتطوير
 IS_PROD = os.getenv("RENDER_EXTERNAL_URL") is not None or os.getenv("ENVIRONMENT") == "production"
 
+
 @contextmanager
 def get_db_context():
     conn = None
     database_url = os.getenv("DATABASE_URL")
-    
+
     try:
         if database_url:
             conn = psycopg2.connect(database_url, sslmode="require")
@@ -33,17 +34,18 @@ def get_db_context():
                 user=user,
                 password=password,
                 port=port,
-                sslmode="prefer"
+                sslmode="prefer",
             )
-        
+
         yield conn
-    except Exception as e:
+    except Exception:
         if conn:
             conn.rollback()
         raise
     finally:
         if conn and not conn.closed:
             conn.close()
+
 
 def init_database():
     with get_db_context() as conn:
@@ -53,7 +55,7 @@ def init_database():
             # =======================================================
             # الجداول العامة المشتركة (تعمل في الإنتاج والمحلي)
             # =======================================================
-            
+
             # 1. جدول معرض الصور
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS gallery (
@@ -66,9 +68,9 @@ def init_database():
                 );
             """)
             cur.execute("CREATE INDEX IF NOT EXISTS idx_gallery_category ON gallery(category);")
-            
+
             # 2. جدول سجلات العمليات (الأمن والرقابة)
-            cur.execute(""" 
+            cur.execute("""
                 CREATE TABLE IF NOT EXISTS activity_logs (
                     id SERIAL PRIMARY KEY,
                     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -77,9 +79,9 @@ def init_database():
                     timestamp TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
                 );
             """)
-            
+
             # 3. جدول الفيديو
-            cur.execute(""" 
+            cur.execute("""
                 CREATE TABLE IF NOT EXISTS videos (
                     id SERIAL PRIMARY KEY,
                     title VARCHAR(255) NOT NULL,
@@ -89,7 +91,7 @@ def init_database():
                     user_id INTEGER REFERENCES users(id),
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
-            """)           
+            """)
 
             # 4. جدول المكتبة الرقمية
             cur.execute("""
@@ -111,85 +113,104 @@ def init_database():
             cur.execute("ALTER TABLE library ADD COLUMN IF NOT EXISTS downloads_count INTEGER DEFAULT 0;")
             cur.execute("ALTER TABLE library ADD COLUMN IF NOT EXISTS allow_download BOOLEAN DEFAULT TRUE;")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_library_category ON library(category);")
-            
-            # =======================================================
-            # 🔒 حماية بيانات العائلة: يتم إنشاؤها في السيرفر المحلي فقط
-            # =======================================================
-            if not IS_PROD:
-                print("🛠️ بيئة محلية: جاري تهيئة جداول ودوال شجرة العائلة...")
-                
-                # دالة توحيد الألفات
-                cur.execute('''
-                    CREATE OR REPLACE FUNCTION public.normalize_arabic(text)
-                    RETURNS text AS $$
-                    SELECT TRANSLATE($1, 'أإآ', 'ااا')
-                    $$ LANGUAGE SQL IMMUTABLE RETURNS NULL ON NULL INPUT;
-                ''')
 
-                # جدول البحث
-                cur.execute('''
-                    CREATE TABLE IF NOT EXISTS family_search (
-                        code TEXT PRIMARY KEY,
-                        full_name TEXT NOT NULL,
-                        nick_name TEXT,
-                        level INT, 
-                        updated_at TIMESTAMPTZ DEFAULT NOW()
+            # =======================================================
+            # جداول ودوال شجرة العائلة (تعمل في الإنتاج والمحلي)
+            # =======================================================
+            print("🛠️ جاري تهيئة جداول ودوال شجرة العائلة...")
+
+            # إضافة حقلي المهنة والمستوى التعليمي لجدول معلومات الأسرة
+            cur.execute("""
+                DO $$
+                BEGIN
+                    IF to_regclass('public.family_info') IS NOT NULL THEN
+                        ALTER TABLE public.family_info
+                            ADD COLUMN IF NOT EXISTS occupation VARCHAR(150),
+                            ADD COLUMN IF NOT EXISTS education_level VARCHAR(150);
+                    END IF;
+                END $$;
+            """)
+
+            # دالة توحيد الألفات
+            cur.execute("""
+                CREATE OR REPLACE FUNCTION public.normalize_arabic(text)
+                RETURNS text AS $$
+                SELECT TRANSLATE($1, 'أإآ', 'ااا')
+                $$ LANGUAGE SQL IMMUTABLE RETURNS NULL ON NULL INPUT;
+            """)
+
+            # جدول البحث
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS family_search (
+                    code TEXT PRIMARY KEY,
+                    full_name TEXT NOT NULL,
+                    nick_name TEXT,
+                    level INT,
+                    updated_at TIMESTAMPTZ DEFAULT NOW()
+                )
+            """)
+
+            # عمود البحث المحسوب
+            cur.execute("""
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'public'
+                          AND table_name = 'family_search'
+                          AND column_name = 'search_text'
+                    ) THEN
+                        ALTER TABLE public.family_search
+                        ADD COLUMN search_text TEXT
+                        GENERATED ALWAYS AS (
+                            public.normalize_arabic(coalesce(full_name, '') || ' ' || coalesce(nick_name, ''))
+                        ) STORED;
+                    END IF;
+                END $$;
+            """)
+
+            # فهارس البحث
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_family_search_gin ON family_search USING GIN (to_tsvector('arabic', search_text));")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_family_search_name ON family_search(full_name);")
+
+            # دالة الـ Trigger لتحديث البحث
+            cur.execute("""
+                CREATE OR REPLACE FUNCTION refresh_family_search() RETURNS trigger AS $$
+                BEGIN
+                    INSERT INTO family_search (code, full_name, nick_name, level)
+                    VALUES (
+                        NEW.code,
+                        public.get_full_name(NEW.code, NULL, FALSE),
+                        NEW.nick_name,
+                        NEW.level
                     )
-                ''')
+                    ON CONFLICT (code) DO UPDATE SET
+                        full_name = EXCLUDED.full_name,
+                        nick_name = EXCLUDED.nick_name,
+                        level = EXCLUDED.level,
+                        updated_at = NOW();
+                    RETURN NEW;
+                END;
+                $$ LANGUAGE plpgsql;
+            """)
 
-                # عمود البحث المحسوب
-                cur.execute("""
-                    DO $$
-                    BEGIN
-                        IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
-                                       WHERE table_name='family_search' AND column_name='search_text') THEN
-                            ALTER TABLE family_search 
-                            ADD COLUMN search_text TEXT 
-                            GENERATED ALWAYS AS (public.normalize_arabic(coalesce(full_name, '') || ' ' || coalesce(nick_name, ''))) STORED;
-                        END IF;
-                    END $$;
-                """)
+            # ربط الـ Trigger بجدول الأسماء إذا كان موجوداً
+            cur.execute("""
+                DO $$
+                BEGIN
+                    IF to_regclass('public.family_name') IS NOT NULL THEN
+                        DROP TRIGGER IF EXISTS trig_refresh_search ON public.family_name;
+                        CREATE TRIGGER trig_refresh_search
+                            AFTER INSERT OR UPDATE OF name, f_code, m_code, h_code, w_code, nick_name, level
+                            ON public.family_name
+                            FOR EACH ROW
+                            EXECUTE FUNCTION refresh_family_search();
+                    END IF;
+                END $$;
+            """)
 
-                # فهارس البحث
-                cur.execute("CREATE INDEX IF NOT EXISTS idx_family_search_gin ON family_search USING GIN (to_tsvector('arabic', search_text));")
-                cur.execute("CREATE INDEX IF NOT EXISTS idx_family_search_name ON family_search(full_name);")
+            print("✅ تم تحديث كافة المكونات العامة وجداول العائلة بنجاح!")
 
-                # دالة الـ Trigger لتحديث البحث
-                cur.execute('''
-                    CREATE OR REPLACE FUNCTION refresh_family_search() RETURNS trigger AS $$
-                    BEGIN
-                        INSERT INTO family_search (code, full_name, nick_name, level)
-                        VALUES (
-                            NEW.code,
-                            public.get_full_name(NEW.code, NULL, FALSE),
-                            NEW.nick_name,
-                            NEW.level
-                        )
-                        ON CONFLICT (code) DO UPDATE SET
-                            full_name = EXCLUDED.full_name,
-                            nick_name = EXCLUDED.nick_name,
-                            level = EXCLUDED.level,
-                            updated_at = NOW();
-                        RETURN NEW;
-                    END;
-                    $$ LANGUAGE plpgsql;
-                ''')
-
-                # ربط الـ Trigger بجدول الأسماء
-                cur.execute('''
-                    DROP TRIGGER IF EXISTS trig_refresh_search ON family_name;
-                    CREATE TRIGGER trig_refresh_search
-                        AFTER INSERT OR UPDATE OF name, f_code, m_code, h_code, w_code, nick_name, level
-                        ON family_name
-                        FOR EACH ROW
-                        EXECUTE FUNCTION refresh_family_search();
-                ''')
-                print("✅ تم تهيئة نظام شجرة العائلة المحلي بنجاح.")
-            else:
-                print("🚀 بيئة إنتاج: تم تخطي تهيئة جداول الشجرة لحماية البيانات الشخصية.")
-
-            print("✅ تم تحديث كافة المكونات العامة بنجاح!")
-           
         except Exception as e:
-            print(f"❌ خطأ أثناء تهيئة قاعدة البيانات: {e}") 
+            print(f"❌ خطأ أثناء تهيئة قاعدة البيانات: {e}")
             raise
