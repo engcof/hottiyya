@@ -7,9 +7,19 @@
         /* سحب أيقونة التنبيه إلى اليسار بما يتوافق مع حقول الإدخال العربية RTL */
         .status-icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); font-size: 1.2rem; z-index: 5; }
         .feedback-text { font-weight: 700; margin-top: 5px; display: block; }
+        .form-section-title {
+            margin: 24px 0 12px ;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #1e293b;
+        }
+        .form-section-title:first-child { margin-top: 0; }
         
         @media (min-width: 768px) {
-            .grid-full-width { grid-column: span 2; }
+            .grid-full-width,
+            .form-section-title { grid-column: span 2; }
         }
     </style>
 {% endblock %}
@@ -42,7 +52,11 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             
             <div class="form-grid">
-                <div class="form-group">
+                {# 1. الهوية والجيل #}
+                <h3 class="form-section-title">الهوية والجيل</h3>
+              
+
+                <div class="form-group grid-full-width">
                     <label>الكود الشخصي <span class="required">*</span></label>
                     <div class="input-with-status">
                         <input type="text" name="code" id="memberCode" class="input-field" required placeholder="مثال: A0-000-494" value="{{ form_data.code or '' }}">
@@ -60,10 +74,12 @@
                     <label>اللقب (اختياري)</label>
                     <input type="text" name="nick_name" class="input-field" placeholder="أبو فلان" value="{{ form_data.nick_name or '' }}">
                 </div>
+
                 <div class="form-group">
-                    <label>المستوى (الجيل)<span class="required">*</span></label>
+                    <label>الجيل <span class="required">*</span></label>
                     <input type="number" name="level" min="1" class="input-field" required value="{{ form_data.level or '' }}" placeholder="مثال: 5">
-                </div> 
+                </div>
+
                 <div class="form-group">
                     <label>الجنس</label>
                     <select name="gender" class="input-field">
@@ -72,9 +88,71 @@
                         <option value="أنثى" {% if form_data.gender == 'أنثى' %}selected{% endif %}>أنثى</option>
                     </select>
                 </div>
-                
+
+                <div class="form-group grid-full-width">
+                    <label>الحالة</label>
+                    <select name="status" class="input-field">
+                        <option value="">-- اختر --</option>
+                        <option value="حي" {% if form_data.status == 'حي' %}selected{% endif %}>حي</option>
+                        <option value="حية" {% if form_data.status == 'حية' %}selected{% endif %}>حية</option>
+                        <option value="متوفي" {% if form_data.status == 'متوفي' %}selected{% endif %}>متوفي</option>
+                        <option value="متوفية" {% if form_data.status == 'متوفية' %}selected{% endif %}>متوفية</option>
+                    </select>
+                </div>
+
+               {# 2. المهنة والمؤهل العلمي #}
+             <h3 class="form-section-title">المهنة والمؤهل العلمي </h3>
+
+               
+                <div class="form-group grid-full-width">
+
+                    <label>المهنة / الصفة</label>
+                    <input type="text" name="occupation" list="occupationSuggestions" class="input-field"
+                        value="{{ form_data.occupation or '' }}"
+                        placeholder="مثال: طبيب، مهندس، إمام وخطيب، عمدة، عقيد (إدارة أهلية)...">
+                    <datalist id="occupationSuggestions">
+                        <option value="ناظر">
+                        <option value="عمدة">
+                        <option value="شيخ">
+                        <option value="عقيد (إدارة أهلية)">
+                        <option value="إمام وخطيب مسجد">
+                        <option value="طبيب">
+                        <option value="مهندس">
+                        <option value="معلم">
+                        <option value="أستاذ جامعي">
+                        <option value="ضابط بالقوات المسلحة">
+                    </datalist>
+                </div>
+
                 <div class="form-group">
-                    <label>العلاقة<span class="required">*</span></label>
+                    <label>المستوى التعليمي</label>
+                    <select name="education_level" class="input-field">
+                        <option value="">-- اختر --</option>
+                        {% set edu_levels = [
+                            "ما قبل المدرسة",
+                            "خلوة / تحفيظ",
+                            "بدون تعليم رسمي",
+                            "ابتدائي",
+                            "متوسط",
+                            "ثانوي",
+                            "دبلوم",
+                            "بكالوريوس",
+                            "دبلوم عالي",
+                            "ماجستير",
+                            "دكتوراه",
+                            "أخرى"
+                        ] %}
+                        {% for lvl in edu_levels %}
+                        <option value="{{ lvl }}" {% if form_data.education_level == lvl %}selected{% endif %}>{{ lvl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                {# 3. العلاقات الأسرية #}
+                <h3 class="form-section-title">العلاقات الأسرية</h3>
+
+                <div class="form-group grid-full-width">
+                    <label>العلاقة <span class="required">*</span></label>
                     <select name="relation" class="input-field" required>
                         <option value="">-- اختر --</option>
                         <option value="ابن" {% if form_data.relation == 'ابن' %}selected{% endif %}>ابن</option>
@@ -107,26 +185,11 @@
                     <label>كود الزوجة (للذكر)</label>
                     <input type="text" name="w_code" class="input-field" placeholder="مثال: A0-001-001" value="{{ form_data.w_code or '' }}">
                 </div>
-                <div class="form-group">
-                    <label>المهنة</label>
-                    <input type="text" name="occupation" class="input-field" value="{{ form_data.occupation or '' }}" placeholder="مثال: مهندس، معلم...">
-                </div>
 
-                <div class="form-group">
-                    <label>المستوى التعليمي</label>
-                    <select name="education_level" class="input-field">
-                        <option value="">-- اختر --</option>
-                        <option value="ابتدائي" {% if form_data.education_level == 'ابتدائي' %}selected{% endif %}>ابتدائي</option>
-                        <option value="متوسط" {% if form_data.education_level == 'متوسط' %}selected{% endif %}>متوسط</option>
-                        <option value="ثانوي" {% if form_data.education_level == 'ثانوي' %}selected{% endif %}>ثانوي</option>
-                        <option value="دبلوم" {% if form_data.education_level == 'دبلوم' %}selected{% endif %}>دبلوم</option>
-                        <option value="بكالوريوس" {% if form_data.education_level == 'بكالوريوس' %}selected{% endif %}>بكالوريوس</option>
-                        <option value="ماجستير" {% if form_data.education_level == 'ماجستير' %}selected{% endif %}>ماجستير</option>
-                        <option value="دكتوراه" {% if form_data.education_level == 'دكتوراه' %}selected{% endif %}>دكتوراه</option>
-                        <option value="أخرى" {% if form_data.education_level == 'أخرى' %}selected{% endif %}>أخرى</option>
-                    </select>
-                </div>
-                <div class="form-group">
+                {# 4. التواريخ والمكان والتواصل #}
+                <h3 class="form-section-title">التواريخ والمكان والتواصل</h3>
+
+                <div class="form-group grid-full-width">
                     <label>تاريخ الميلاد</label>
                     <input type="date" name="d_o_b" class="input-field" value="{{ form_data.d_o_b or '' }}">
                 </div>
@@ -137,7 +200,7 @@
                 </div>
 
                 <div class="form-group">
-                     <label>مكان الميلاد</label>
+                    <label>مكان الميلاد</label>
                     <input type="text" name="p_o_b" class="input-field" value="{{ form_data.p_o_b or '' }}" placeholder="المدينة...">
                 </div>
               
@@ -151,23 +214,15 @@
                     <input type="text" name="phone" class="input-field" value="{{ form_data.phone or '' }}" placeholder="05xxxxxxxx">
                 </div>
                 
-                <div class="form-group">
+                <div class="form-group grid-full-width">
                     <label>البريد الإلكتروني</label>
                     <input type="email" name="email" class="input-field" value="{{ form_data.email or '' }}" placeholder="example@example.com">
                 </div>
-                
-                <div class="form-group">
-                    <label>الحالة</label>
-                    <select name="status" class="input-field">
-                        <option value="">-- اختر --</option>
-                        <option value="حي" {% if form_data.status == 'حي' %}selected{% endif %}>حي</option>
-                        <option value="حية" {% if form_data.status == 'حية' %}selected{% endif %}>حية</option>
-                        <option value="متوفي" {% if form_data.status == 'متوفي' %}selected{% endif %}>متوفي</option>
-                        <option value="متوفية" {% if form_data.status == 'متوفية' %}selected{% endif %}>متوفية</option>
-                    </select>
-                </div>
-                
-              <div class="form-group grid-full-width">
+
+                {# 5. الصورة الشخصية #}
+                <h3 class="form-section-title">الصورة الشخصية</h3>
+
+                <div class="form-group grid-full-width">
                     <label>صورة العضو الشخصية (اختياري)</label>
                     <div class="file-input-wrapper" id="imageDropZone" style="position: relative; overflow: hidden; min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px dashed #cbd5e0; border-radius: 8px; padding: 20px; text-align: center; background: #f8fafc;">
                         
@@ -205,4 +260,4 @@
 </section>
 
 <script src="{{ url_for('static', path='js/family-actions.js') }}"></script>
-{% endblock %}
+{% endblock %}zz

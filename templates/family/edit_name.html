@@ -40,19 +40,48 @@
                     <label>اللقب (اختياري)</label>
                     <input type="text" name="nick_name" class="input-field" value="{{ member.nick_name or '' }}" placeholder="أبو فلان">
                 </div>
-                <div class="form-group">
-                    <label>المهنة</label>
-                    <input type="text" name="occupation" class="input-field" value="{{ info.occupation or '' }}" placeholder="مثال: مهندس، معلم...">
+               <div class="form-group">
+                    <label>المهنة / الصفة</label>
+                    <input type="text" name="occupation" list="occupationSuggestions" class="input-field"
+                           value="{{ info.occupation or '' }}"
+                           placeholder="مثال: طبيب، مهندس، إمام وخطيب، عمدة، عقيد (إدارة أهلية)...">
+                    <datalist id="occupationSuggestions">
+                        <option value="ناظر">
+                        <option value="عمدة">
+                        <option value="شيخ">
+                        <option value="عقيد (إدارة أهلية)">
+                        <option value="إمام وخطيب مسجد">
+                        <option value="طبيب">
+                        <option value="مهندس">
+                        <option value="معلم">
+                        <option value="أستاذ جامعي">
+                        <option value="ضابط بالقوات المسلحة">
+                    </datalist>
                 </div>
-
-                <div class="form-group">
+               <div class="form-group">
                     <label>المستوى التعليمي</label>
                     <select name="education_level" class="input-field">
                         <option value="">-- اختر --</option>
-                        {% set edu_levels = ["ابتدائي", "متوسط", "ثانوي", "دبلوم", "بكالوريوس", "ماجستير", "دكتوراه", "أخرى"] %}
+                        {% set edu_levels = [
+                            "ما قبل المدرسة",
+                            "خلوة / تحفيظ",
+                            "بدون تعليم رسمي",
+                            "ابتدائي",
+                            "متوسط",
+                            "ثانوي",
+                            "دبلوم",
+                            "بكالوريوس",
+                            "دبلوم عالي",
+                            "ماجستير",
+                            "دكتوراه",
+                            "أخرى"
+                        ] %}
                         {% for lvl in edu_levels %}
                         <option value="{{ lvl }}" {% if info.education_level == lvl %}selected{% endif %}>{{ lvl }}</option>
                         {% endfor %}
+                        {% if info.education_level and info.education_level not in edu_levels %}
+                        <option value="{{ info.education_level }}" selected>{{ info.education_level }}</option>
+                        {% endif %}
                     </select>
                 </div>
                 <div class="form-group">
